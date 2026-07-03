@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>testproject — Flipbook Animator</title>
+<style>
+  :root {
+    --bg: #14161c;
+    --panel: #1c1f28;
+    --panel-2: #232733;
+    --border: #33384a;
+    --text: #e8eaf0;
+    --text-dim: #9aa0b4;
+    --accent: #7c6cf6;
+    --accent-2: #f6746c;
+    --good: #5fd68a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    height: 100%;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  header h1 {
+    font-size: 17px;
+    margin: 0;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  header h1 span {
+    color: var(--accent);
+  }
+  header .sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+    gap: 18px;
+  }
+  .workspace {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 1100px;
+    width: 100%;
+  }
+  .canvas-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  #canvasWrap {
+    background:
+      linear-gradient(45deg, #2a2e3a 25%, transparent 25%) -8px 0/16px 16px,
+      linear-gradient(-45deg, #2a2e3a 25%, transparent 25%) -8px 0/16px 16px,
+      linear-gradient(45deg, transparent 75%, #2a2e3a 75%) -8px 0/16px 16px,
+      linear-gradient(-45deg, transparent 75%, #2a2e3a 75%) -8px 0/16px 16px,
+      #202330;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    touch-action: none;
+  }
+  #canvas {
+    background: #fff;
+    border-radius: 4px;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .tool-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool-group + .tool-group {
+    border-left: 1px solid var(--border);
+    padding-left: 14px;
+  }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+    white-space: nowrap;
+  }
+  button:hover { background: #2b3040; }
+  button:active { transform: scale(0.96); }
+  button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: #6b5ce8; }
+  button.danger:hover { background: var(--accent-2); border-color: var(--accent-2); }
+  input[type="range"] { accent-color: var(--accent); }
+  input[type="color"] {
+    width: 34px; height: 30px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+    padding: 0;
+  }
+  label.small {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .frame-panel {
+    width: 260px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 640px;
+  }
+  .frame-panel h2 {
+    font-size: 13px;
+    margin: 0;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .frame-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .frame-actions button { flex: 1; padding: 6px 4px; font-size: 12px; }
+  #frameStrip {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .frame-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    cursor: pointer;
+  }
+  .frame-thumb.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .frame-thumb img {
+    width: 54px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #fff;
+    border: 1px solid #444;
+  }
+  .frame-thumb .idx {
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 20px;
+    text-align: center;
+  }
+  .frame-thumb .mini-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 2px;
+  }
+  .frame-thumb .mini-actions button {
+    padding: 2px 5px;
+    font-size: 11px;
+  }
+  .playback-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  footer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    padding: 10px 0 24px;
+  }
+  #onionToggle.active { background: var(--good); border-color: var(--good); color: #14161c; }
+  .status {
+    font-size: 12px;
+    color: var(--text-dim);
+    min-width: 90px;
+  }
+  #exportProgress {
+    font-size: 12px;
+    color: var(--good);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>test<span>project</span> · Flipbook Animator</h1>
+    <div class="sub">Draw each frame, flip through them, export a GIF</div>
+  </div>
+  <div class="tool-group">
+    <button id="saveBtn" title="Save project as .json">💾 Save</button>
+    <button id="loadBtn" title="Load project from .json">📂 Load</button>
+    <input type="file" id="loadInput" accept="application/json" style="display:none">
+    <button id="gifBtn" class="primary" title="Export animation as GIF">⬇ Export GIF</button>
+  </div>
+</header>
+
+<main>
+  <div class="workspace">
+    <div class="canvas-col">
+      <div class="toolbar">
+        <div class="tool-group">
+          <button id="pencilTool" class="active" title="Pencil">✏️ Pencil</button>
+          <button id="eraserTool" title="Eraser">🧹 Eraser</button>
+        </div>
+        <div class="tool-group">
+          <input type="color" id="colorPicker" value="#1c1f28">
+          <label class="small">Size</label>
+          <input type="range" id="sizeSlider" min="1" max="40" value="4">
+          <span class="status" id="sizeLabel">4px</span>
+        </div>
+        <div class="tool-group">
+          <button id="clearBtn" class="danger" title="Clear this frame">🗑 Clear Frame</button>
+          <button id="onionToggle" title="Show previous frame as a faint guide">🧅 Onion Skin</button>
+        </div>
+      </div>
+
+      <div id="canvasWrap">
+        <canvas id="canvas" width="640" height="480"></canvas>
+      </div>
+
+      <div class="playback-bar">
+        <button id="playBtn" class="primary">▶ Play</button>
+        <label class="small">FPS</label>
+        <input type="range" id="fpsSlider" min="1" max="30" value="8">
+        <span class="status" id="fpsLabel">8 fps</span>
+        <label class="small"><input type="checkbox" id="loopCheck" checked> Loop</label>
+        <span id="exportProgress"></span>
+      </div>
+    </div>
+
+    <div class="frame-panel">
+      <h2>Frames</h2>
+      <div class="frame-actions">
+        <button id="addBlankBtn">+ Blank</button>
+        <button id="dupBtn">⎘ Duplicate</button>
+        <button id="delBtn" class="danger">✕ Delete</button>
+      </div>
+      <div class="frame-actions">
+        <button id="moveLeftBtn">⟵ Move</button>
+        <button id="moveRightBtn">Move ⟶</button>
+      </div>
+      <div id="frameStrip"></div>
+    </div>
+  </div>
+</main>
+
+<footer>testproject — a tiny frame-by-frame animation tool. Runs entirely in your browser, autosaves locally.</footer>
+
+<script src="vendor/gif.js"></script>
+<script>
+(function () {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const STORAGE_KEY = 'testproject-flipbook-v1';
+
+  let frames = [];        // array of dataURLs
+  let current = 0;
+  let tool = 'pencil';
+  let color = '#1c1f28';
+  let brushSize = 4;
+  let onionSkin = false;
+  let drawing = false;
+  let lastPoint = null;
+  let playing = false;
+  let playTimer = null;
+  let fps = 8;
+  let loop = true;
+
+  const frameImgCache = new Map(); // dataURL -> HTMLImageElement
+
+  function blankFrameDataURL() {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const cctx = c.getContext('2d');
+    cctx.fillStyle = '#ffffff';
+    cctx.fillRect(0, 0, W, H);
+    return c.toDataURL('image/png');
+  }
+
+  function getImage(dataURL) {
+    if (frameImgCache.has(dataURL)) return frameImgCache.get(dataURL);
+    const img = new Image();
+    img.src = dataURL;
+    frameImgCache.set(dataURL, img);
+    return img;
+  }
+
+  function drawFrameToCanvas(index, { withOnion } = {}) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    if (withOnion && index > 0) {
+      const prevImg = getImage(frames[index - 1]);
+      if (prevImg.complete) {
+        ctx.globalAlpha = 0.28;
+        ctx.drawImage(prevImg, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    const img = getImage(frames[index]);
+    if (img.complete) {
+      ctx.drawImage(img, 0, 0, W, H);
+    } else {
+      img.onload = () => ctx.drawImage(img, 0, 0, W, H);
+    }
+  }
+
+  function commitCurrentCanvasToFrame() {
+    frames[current] = canvas.toDataURL('image/png');
+    frameImgCache.delete(frames[current]);
+  }
+
+  function selectFrame(index) {
+    if (index < 0 || index >= frames.length) return;
+    current = index;
+    drawFrameToCanvas(current, { withOnion: onionSkin });
+    renderFrameStrip();
+    autosave();
+  }
+
+  function renderFrameStrip() {
+    const strip = document.getElementById('frameStrip');
+    strip.innerHTML = '';
+    frames.forEach((dataURL, i) => {
+      const row = document.createElement('div');
+      row.className = 'frame-thumb' + (i === current ? ' selected' : '');
+      row.innerHTML = `
+        <span class="idx">${i + 1}</span>
+        <img src="${dataURL}" alt="frame ${i + 1}">
+        <div class="mini-actions"></div>
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.mini-actions')) return;
+        if (i !== current) commitCurrentCanvasToFrame();
+        selectFrame(i);
+      });
+      strip.appendChild(row);
+    });
+    strip.scrollTop = strip.children[current] ? strip.children[current].offsetTop - 40 : 0;
+  }
+
+  function pointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  function startStroke(e) {
+    if (playing) return;
+    e.preventDefault();
+    drawing = true;
+    lastPoint = pointerPos(e);
+    drawDot(lastPoint);
+  }
+
+  function moveStroke(e) {
+    if (!drawing || playing) return;
+    e.preventDefault();
+    const p = pointerPos(e);
+    drawLine(lastPoint, p);
+    lastPoint = p;
+  }
+
+  function endStroke() {
+    if (!drawing) return;
+    drawing = false;
+    commitCurrentCanvasToFrame();
+    renderFrameStrip();
+    autosave();
+  }
+
+  function setStrokeStyle() {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = brushSize;
+    ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color;
+    ctx.fillStyle = tool === 'eraser' ? '#ffffff' : color;
+  }
+
+  function drawDot(p) {
+    setStrokeStyle();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, brushSize / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawLine(a, b) {
+    setStrokeStyle();
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  canvas.addEventListener('mousedown', startStroke);
+  canvas.addEventListener('mousemove', moveStroke);
+  window.addEventListener('mouseup', endStroke);
+  canvas.addEventListener('touchstart', startStroke, { passive: false });
+  canvas.addEventListener('touchmove', moveStroke, { passive: false });
+  canvas.addEventListener('touchend', endStroke);
+
+  document.getElementById('pencilTool').addEventListener('click', () => setTool('pencil'));
+  document.getElementById('eraserTool').addEventListener('click', () => setTool('eraser'));
+
+  function setTool(t) {
+    tool = t;
+    document.getElementById('pencilTool').classList.toggle('active', t === 'pencil');
+    document.getElementById('eraserTool').classList.toggle('active', t === 'eraser');
+  }
+
+  document.getElementById('colorPicker').addEventListener('input', (e) => {
+    color = e.target.value;
+  });
+
+  document.getElementById('sizeSlider').addEventListener('input', (e) => {
+    brushSize = parseInt(e.target.value, 10);
+    document.getElementById('sizeLabel').textContent = brushSize + 'px';
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    if (!confirm('Clear this frame?')) return;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    commitCurrentCanvasToFrame();
+    renderFrameStrip();
+    autosave();
+  });
+
+  document.getElementById('onionToggle').addEventListener('click', (e) => {
+    onionSkin = !onionSkin;
+    e.target.classList.toggle('active', onionSkin);
+    drawFrameToCanvas(current, { withOnion: onionSkin });
+  });
+
+  document.getElementById('addBlankBtn').addEventListener('click', () => {
+    commitCurrentCanvasToFrame();
+    frames.splice(current + 1, 0, blankFrameDataURL());
+    selectFrame(current + 1);
+  });
+
+  document.getElementById('dupBtn').addEventListener('click', () => {
+    commitCurrentCanvasToFrame();
+    frames.splice(current + 1, 0, frames[current]);
+    selectFrame(current + 1);
+  });
+
+  document.getElementById('delBtn').addEventListener('click', () => {
+    if (frames.length <= 1) { alert('You need at least one frame.'); return; }
+    if (!confirm('Delete this frame?')) return;
+    frames.splice(current, 1);
+    selectFrame(Math.max(0, current - 1 >= 0 ? Math.min(current, frames.length - 1) : 0));
+    selectFrame(Math.min(current, frames.length - 1));
+  });
+
+  document.getElementById('moveLeftBtn').addEventListener('click', () => {
+    if (current === 0) return;
+    commitCurrentCanvasToFrame();
+    [frames[current - 1], frames[current]] = [frames[current], frames[current - 1]];
+    selectFrame(current - 1);
+  });
+
+  document.getElementById('moveRightBtn').addEventListener('click', () => {
+    if (current === frames.length - 1) return;
+    commitCurrentCanvasToFrame();
+    [frames[current + 1], frames[current]] = [frames[current], frames[current + 1]];
+    selectFrame(current + 1);
+  });
+
+  // Playback
+  const playBtn = document.getElementById('playBtn');
+  playBtn.addEventListener('click', () => {
+    if (playing) stopPlayback(); else startPlayback();
+  });
+
+  document.getElementById('fpsSlider').addEventListener('input', (e) => {
+    fps = parseInt(e.target.value, 10);
+    document.getElementById('fpsLabel').textContent = fps + ' fps';
+    if (playing) { stopPlayback(); startPlayback(); }
+  });
+
+  document.getElementById('loopCheck').addEventListener('change', (e) => {
+    loop = e.target.checked;
+  });
+
+  function startPlayback() {
+    if (frames.length < 2) return;
+    commitCurrentCanvasToFrame();
+    playing = true;
+    playBtn.textContent = '⏸ Pause';
+    let i = current;
+    playTimer = setInterval(() => {
+      i++;
+      if (i >= frames.length) {
+        if (!loop) { stopPlayback(); return; }
+        i = 0;
+      }
+      current = i;
+      drawFrameToCanvas(current, { withOnion: false });
+      highlightStripOnly();
+    }, 1000 / fps);
+  }
+
+  function stopPlayback() {
+    playing = false;
+    playBtn.textContent = '▶ Play';
+    clearInterval(playTimer);
+    drawFrameToCanvas(current, { withOnion: onionSkin });
+    renderFrameStrip();
+  }
+
+  function highlightStripOnly() {
+    const strip = document.getElementById('frameStrip');
+    [...strip.children].forEach((row, i) => row.classList.toggle('selected', i === current));
+  }
+
+  // Save / Load project
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    commitCurrentCanvasToFrame();
+    const data = JSON.stringify({ width: W, height: H, fps, frames });
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'testproject-flipbook.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('loadBtn').addEventListener('click', () => {
+    document.getElementById('loadInput').click();
+  });
+
+  document.getElementById('loadInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!Array.isArray(data.frames) || data.frames.length === 0) throw new Error('bad file');
+        frames = data.frames;
+        fps = data.fps || 8;
+        document.getElementById('fpsSlider').value = fps;
+        document.getElementById('fpsLabel').textContent = fps + ' fps';
+        frameImgCache.clear();
+        selectFrame(0);
+      } catch (err) {
+        alert('Could not load that file — is it a testproject flipbook JSON?');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // GIF export
+  document.getElementById('gifBtn').addEventListener('click', () => {
+    if (playing) stopPlayback();
+    commitCurrentCanvasToFrame();
+    const progress = document.getElementById('exportProgress');
+    progress.textContent = 'Preparing…';
+
+    const gif = new GIF({
+      workers: 2,
+      quality: 10,
+      width: W,
+      height: H,
+      workerScript: 'vendor/gif.worker.js'
+    });
+
+    const off = document.createElement('canvas');
+    off.width = W; off.height = H;
+    const offCtx = off.getContext('2d');
+
+    let loaded = 0;
+    frames.forEach((dataURL) => {
+      const img = new Image();
+      img.onload = () => {
+        offCtx.clearRect(0, 0, W, H);
+        offCtx.drawImage(img, 0, 0, W, H);
+        gif.addFrame(offCtx, { copy: true, delay: 1000 / fps });
+        loaded++;
+        if (loaded === frames.length) {
+          gif.on('progress', (p) => {
+            progress.textContent = 'Encoding… ' + Math.round(p * 100) + '%';
+          });
+          gif.on('finished', (blob) => {
+            progress.textContent = 'Done!';
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'testproject-flipbook.gif';
+            a.click();
+            URL.revokeObjectURL(url);
+            setTimeout(() => { progress.textContent = ''; }, 2500);
+          });
+          gif.render();
+        }
+      };
+      img.src = dataURL;
+    });
+  });
+
+  // Autosave
+  let autosaveTimer = null;
+  function autosave() {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ fps, frames }));
+      } catch (e) { /* storage full or unavailable — ignore */ }
+    }, 400);
+  }
+
+  function init() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        const data = JSON.parse(saved);
+        if (Array.isArray(data.frames) && data.frames.length) {
+          frames = data.frames;
+          fps = data.fps || 8;
+        }
+      } catch (e) { /* ignore corrupt autosave */ }
+    }
+    if (!frames.length) frames = [blankFrameDataURL()];
+    document.getElementById('fpsSlider').value = fps;
+    document.getElementById('fpsLabel').textContent = fps + ' fps';
+    selectFrame(0);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
